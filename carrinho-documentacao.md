@@ -1,205 +1,170 @@
-# Carrinho — Documentação do projeto
+# Guia de OCR e extração com IA para o Anoto
 
-PWA mobile-first de lista de compras. Esta documentação cobre o protótipo atual (arquivo único `carrinho.html`) e o caminho para transformá-lo em um PWA instalável.
+Este guia propõe uma evolução do Anoto para importar produtos de cardápios, encartes, catálogos e listas fotografadas. A primeira versão deve transformar uma imagem em sugestões revisáveis; a pessoa confirma o que entra na lista.
 
-- **Protótipo publicado:** https://claude.ai/artifact/1ZeQRRvZKSLAMyhM9C8TUn
-- **Status:** protótipo funcional, dados salvos localmente no aparelho
-- **Idioma / moeda:** pt-BR, BRL
+## 1. Ponto de partida do projeto
 
----
+O app atual é React 18 + TypeScript + Vite, com PWA via `vite-plugin-pwa`. As listas, itens e compras arquivadas são salvos localmente no `localStorage` (`carrinho:v2`). O frontend não tem backend, autenticação, upload de arquivo ou chamada a serviço de OCR/IA.
 
-## 1. Objetivo
+O item atual contém `name`, `unit` (`un` ou `kg`), `price`, `qty` e `done`. `price` representa preço por unidade ou por kg; `qty` representa quantidade comprada ou peso em kg. Não há categoria nem procedência/confiança dos dados. O formulário e a conversão para item existente ficam em `src/components/Sheet.tsx` e `src/App.tsx`; persistência e migração estão em `src/lib/storage.ts`.
 
-Um app simples, com identidade própria, para montar uma lista de compras com preços, ver o total em tempo real e depois usar a mesma lista como checklist dentro do mercado.
+O build atual gera arquivos estáticos. Para chamar serviços externos sem expor credenciais, será necessário adicionar uma API hospedada no servidor. A configuração PWA pode continuar servindo a lista offline; a importação de documentos precisa de conexão.
 
-## 2. Requisitos
+## 2. Experiência desejada
 
-### Funcionais
+1. Na tela de planejamento, a pessoa escolhe **Importar foto** (e, numa etapa posterior, PDF).
+2. O app mostra prévia, nome do arquivo, progresso e opção para cancelar.
+3. A API extrai o texto e organiza possíveis produtos.
+4. Uma tela de revisão permite corrigir nome, preço, categoria, unidade e quantidade; valores duvidosos ficam destacados.
+5. Só os itens confirmados são adicionados à lista ativa. Cada sugestão também pode ser descartada.
 
-| # | Requisito | Situação |
-|---|-----------|----------|
-| 1 | Adicionar itens com nome e preço | Atendido |
-| 2 | Itens vendidos por peso (carne, frios etc.) calculam o preço pelo peso em kg | Atendido |
-| 3 | Somar produto a produto, mostrando o total | Atendido |
-| 4 | Botão **Ir às compras** que transforma a lista em checklist | Atendido |
-| 5 | Marcar itens conforme são colocados no carrinho | Atendido |
-| 6 | Itens editáveis (inclusive durante as compras) | Atendido |
-| 7 | Funcionar como PWA (instalável e offline) | Pendente (ver seção 8) |
+Nunca inserir resultados automaticamente na lista sem uma confirmação explícita. Se o processamento falhar ou não houver produtos legíveis, preservar a lista e explicar o problema.
 
-### Não funcionais
+## 3. Stack recomendada
 
-- Mobile-first, usável com uma mão
-- Simples: poucas telas, poucos campos
-- Identidade visual única
-- Acessível: foco visível, `aria-checked` nos itens, respeito a `prefers-reduced-motion`
+| Camada | Recomendação inicial | Motivo |
+|---|---|---|
+| Aplicativo | Manter React + TypeScript + Vite | Reaproveita a arquitetura e o fluxo atual. |
+| Captura | `<input type="file" accept="image/*" capture="environment">` e seletor de galeria | Funciona no navegador móvel e não exige SDK nativo. A captura pode variar por dispositivo. |
+| API | Node.js + TypeScript + Fastify, como serviço separado | Mantém a linguagem do frontend e recebe arquivos com validação e limites. O servidor atual não existe; Fastify é uma nova escolha, não uma dependência já presente. |
+| Validação | Zod ou Valibot nos limites da API | Validar o arquivo recebido e a resposta da IA em tempo de execução, além dos tipos TypeScript. |
+| OCR para piloto | Google Cloud Vision `DOCUMENT_TEXT_DETECTION` para imagens densas | Retorna texto com hierarquia e posições, úteis para relacionar nome, preço e localização na página. Manter a integração atrás de uma interface de provedor. |
+| Extração semântica | Serviço de IA chamado apenas pelo backend, com saída JSON estruturada e validada | Converte o texto em registros previsíveis e permite trocar o provedor sem refazer a interface. Escolher o provedor após comparar exemplos reais, custo e qualidade. |
+| Hospedagem | Frontend estático e API no mesmo domínio, com `/api/*` encaminhado ao serviço Node | Evita CORS amplo e combina com a intenção documentada de hospedar via Coolify/reverse proxy. A configuração de deploy ainda precisa ser criada. |
 
----
+O Cloud Vision distingue `TEXT_DETECTION` (texto esparso em imagens) de `DOCUMENT_TEXT_DETECTION` (texto denso/documentos) e retorna estrutura de blocos, palavras e posições. A documentação recomenda avaliar Document AI para documentos digitalizados e extração estruturada. Para o piloto de fotos de encartes, o Vision é um ponto inicial simples; se o produto passar a depender de PDFs e documentos longos, comparar Document AI. Fontes: [OCR do Cloud Vision](https://docs.cloud.google.com/vision/docs/ocr) e [comparação de OCR para documentos](https://docs.cloud.google.com/document-ai/docs/enterprise-document-ocr).
 
-## 3. Fluxo de uso
+### Alternativas a manter em vista
 
+- **Tesseract.js no navegador:** pode servir para um protótipo local ou fallback sem rede, mas não é a escolha principal para encartes com várias colunas, fontes decorativas e preços pequenos. O projeto informa que não oferece suporte direto a PDF. Fonte: [escopo do Tesseract.js](https://github.com/naptha/tesseract.js#project-scope).
+- **Modelo multimodal lendo a imagem diretamente:** vale comparar como alternativa ao OCR separado. Pode interpretar o contexto visual, mas a saída ainda precisa ser validada e revisada. Separar OCR e extração deixa o texto reconhecido disponível para auditoria e substituição de provedores.
+- **PDF:** deixar fora do primeiro corte. PDFs escaneados podem exigir renderização por página e processamento assíncrono; o fluxo de arquivo do Vision usa armazenamento em nuvem em certos modos. Ao incluir PDF, avaliar Document AI ou uma pipeline própria de renderização e OCR, com limites de páginas/tamanho e limpeza dos arquivos temporários.
+
+## 4. Desenho do processamento
+
+```text
+React/Vite (imagem e revisão)
+          │ POST /api/extractions (multipart)
+          ▼
+API Node/Fastify ── valida tamanho, MIME e conteúdo
+          │
+          ├── OCR provider ── texto + páginas/blocos/posições
+          │
+          └── AI extraction provider ── JSON estruturado
+                         │
+                         ▼
+               validação de schema
+                         │
+                         ▼
+          rascunho temporário → revisão → confirmar
+                                      │
+                                      ▼
+                       itens na lista/localStorage
 ```
-Modo planejamento  ──[Ir às compras]──▶  Modo compras
- (montar a lista)  ◀──[Voltar à lista]──  (checklist)
-                                              │
-                          todos marcados ──▶ [Concluir compra]
-                                              │
-                                              ▼
-                              volta ao planejamento, checks zerados
-```
 
-### Modo planejamento
+Sugestão de endpoint inicial: `POST /api/extractions`, recebendo uma imagem por requisição. A resposta pode ser síncrona para uma imagem pequena. Se medições mostrarem demora ou se entrarem PDFs/múltiplas páginas, mudar para operação assíncrona (`202 Accepted`, identificador e consulta de status) sem mudar o modelo de revisão do frontend.
 
-- Botão **+** abre a folha de cadastro (nome, tipo de venda, preço, quantidade ou peso)
-- Tocar em um item abre a mesma folha para editar ou excluir
-- Rodapé fixo: etiqueta com o **Total** e o botão **Ir às compras**
-- Link **Limpar lista** (pede confirmação)
+Separar o código do servidor em módulos como `routes/extractions`, `services/ocr`, `services/product-extractor` e `schemas/extraction`. A rota não deve conhecer detalhes específicos do provedor: usar adaptadores com métodos equivalentes a `recognize(file)` e `extractProducts(ocrResult)`.
 
-### Modo compras
+## 5. Formato dos resultados e revisão
 
-- Tocar na linha marca ou desmarca o item
-- Barra de progresso e contador ("3 de 8 no carrinho")
-- A etiqueta passa a mostrar **No carrinho**, somando só os itens marcados
-- Link **editar** em cada item para corrigir preço ou peso real
-- **+** continua disponível para itens esquecidos
-- Com tudo marcado, o botão vira **Concluir compra**
+Manter o rascunho de extração separado de `Item`. Uma sugestão de contrato:
 
----
+```ts
+type ReviewStatus = "pending" | "accepted" | "rejected";
+type PriceBasis = "per_unit" | "per_kg" | "per_g" | "per_liter" | "per_package" | "total" | "unknown";
+type MeasureUnit = "un" | "kg" | "g" | "l" | "ml" | "package" | "unknown";
 
-## 4. Regras de cálculo
-
-| Tipo de venda | Campo de preço | Campo de quantidade | Subtotal |
-|---------------|----------------|---------------------|----------|
-| Unidade | preço por unidade | quantidade (padrão 1) | `preço × quantidade` |
-| Quilo (kg) | preço por kg | peso em kg (ex.: `0,750`) | `preço × peso` |
-
-- Entradas aceitam vírgula ou ponto decimal (`42,90` e `42.90`). Se houver vírgula, pontos são tratados como separador de milhar.
-- Valores inválidos ou negativos viram `0`.
-- Peso é exibido com até 3 casas decimais.
-- Total do planejamento = soma de todos os subtotais. Total do modo compras = soma dos itens marcados.
-
----
-
-## 5. Modelo de dados
-
-Estado único, persistido em `localStorage` na chave `carrinho:v1`.
-
-```json
-{
-  "mode": "plan",
-  "items": [
-    {
-      "id": 1760000000000,
-      "name": "Contrafilé",
-      "unit": "kg",
-      "price": 42.9,
-      "qty": 0.75,
-      "done": false
-    }
-  ]
+interface ExtractedProductDraft {
+  id: string;
+  name: string | null;
+  category: string | null;
+  measureUnit: MeasureUnit;
+  price: number | null;
+  priceBasis: PriceBasis;
+  packageAmount: number | null;
+  suggestedListQty: number | null;
+  confidence: {
+    name: number | null;
+    category: number | null;
+    unit: number | null;
+    price: number | null;
+  };
+  source: { page: number | null; text: string; box?: number[] };
+  reviewStatus: ReviewStatus;
 }
 ```
 
-| Campo | Tipo | Descrição |
-|-------|------|-----------|
-| `mode` | `"plan"` \| `"shop"` | Tela atual |
-| `id` | number | `Date.now()` no momento da criação |
-| `name` | string | Nome do item |
-| `unit` | `"un"` \| `"kg"` | Tipo de venda |
-| `price` | number | Preço por unidade ou por kg |
-| `qty` | number | Quantidade ou peso em kg |
-| `done` | boolean | Marcado no modo compras |
+Confiança é uma indicação para priorizar revisão, não uma garantia de acerto. Guardar confiança separada por campo: o nome pode estar claro enquanto o preço está ilegível. Conservar o trecho de origem e, se o OCR fornecer, a posição na imagem para ajudar a conferir. Não inventar preço, unidade ou categoria: usar `null`/`unknown` quando o documento não sustentar uma resposta.
 
-Todas as leituras e escritas do storage ficam em `try/catch`, e o app renderiza normalmente se o storage estiver vazio ou indisponível.
+Há duas quantidades diferentes: o tamanho da embalagem identificado no documento (por exemplo, pacote de 500 g) e quanto a pessoa quer comprar. Não copiar uma para a outra automaticamente. Para manter compatibilidade inicial, só mapear a `Item` existente quando a unidade e a base de preço forem representáveis: `un` com preço por unidade ou `kg` com preço por kg. Os demais casos podem ser confirmados como item simples após conversão explícita ou ficar indisponíveis até o modelo aceitar mais unidades.
 
----
+Na confirmação, criar novos IDs no cliente e gravar `done: false`. Não persistir a imagem nem o rascunho após concluir a revisão na primeira versão. Se no futuro houver histórico de importações, definir retenção e consentimento antes de armazenar originais ou resultados.
 
-## 6. Identidade visual
+## 6. Evolução do modelo do Anoto
 
-**Conceito:** feira e mercado. O elemento marcante é o total em uma **etiqueta de preço** amarela, levemente inclinada e com um furo, fixa no rodapé. O resto da interface fica quieto para ela se destacar.
+O campo atual `unit` combina tipo de venda e unidade de medida. OCR de catálogo traz unidades como litro, grama e embalagem; ampliar o `Unit` sem distinguir preço por medida pode gerar totais errados. Evoluir o domínio com cuidado:
 
-### Tokens de cor
+- adicionar `category?: string | null` ao item, com categorias controladas no app ou nomes livres normalizados;
+- separar unidade de medida (`un`, `kg`, `g`, `l`, `ml`, `package`) da base do preço (`por unidade`, `por kg`, `por litro`, etc.);
+- definir como `qty` se relaciona à unidade e à base de preço, antes de suportar unidades além de `un`/`kg`;
+- atualizar `subtotal`, `qtyLabel`, `priceLabel`, formulário e migração `carrinho:v2` para uma nova versão de storage;
+- manter a leitura dos estados antigos, preenchendo valores padrão sem perder listas nem arquivos.
 
-| Token | Claro | Escuro | Uso |
-|-------|-------|--------|-----|
-| `--bg` | `#F1F4FF` | `#0D1331` | Fundo |
-| `--surface` | `#FFFFFF` | `#172048` | Cartões e folha |
-| `--ink` | `#14204D` | `#EEF1FF` | Texto |
-| `--muted` | `#5E688F` | `#98A2D0` | Texto secundário |
-| `--line` | `#DCE2F7` | `#2A3466` | Bordas |
-| `--btn` | `#1B34C9` | `#FFD23F` | Botão principal |
-| `--tag` | `#FFD23F` | `#FFD23F` | Etiqueta de preço |
-| `--ok` | `#1E8E5A` | `#4CD08E` | Item marcado |
-| `--danger` | `#C62E3E` | `#FF7A87` | Excluir |
+Para o MVP, não é necessário persistir metadados de confiança nos itens finais. Eles pertencem ao rascunho de importação e deixam de ser relevantes após a conferência. Se houver necessidade de auditoria, acrescentar procedência opcional ao item numa migração posterior.
 
-O tema segue `prefers-color-scheme` e também aceita `data-theme="light|dark"` em `:root`.
+## 7. Segurança, privacidade e operação
 
-### Tipografia
+- Nunca colocar chave de OCR ou IA em `VITE_*`, no bundle do navegador ou no `localStorage`.
+- Validar MIME real, extensão, tamanho máximo, quantidade de páginas (quando houver PDF) e tempo de processamento no servidor.
+- Aplicar limite de requisições e um limite de custo por usuário/dispositivo; não aceitar URL arbitrária para o servidor baixar arquivos.
+- Processar em memória ou armazenamento temporário privado e apagar arquivo temporário após o processamento/expiração.
+- Informar na interface que a imagem será enviada para processamento online. Não enviar documentos de forma automática.
+- Usar HTTPS e restringir CORS ao domínio do app. Adicionar autenticação ou mecanismo de cota antes de abrir a API publicamente; o app atual não tem identidade de usuário.
+- Registrar métricas de latência, falha e consumo sem gravar imagem ou texto integral por padrão.
 
-Bricolage Grotesque (Google Fonts), com fallback para `system-ui`. Números usam `font-variant-numeric: tabular-nums` para os valores não "pularem" ao somar.
+## 8. Plano de entrega
 
-### Layout
+### Etapa 0 — exemplos e critérios
 
-- Coluna única, largura máxima de 520 px
-- Dock fixo no rodapé com `env(safe-area-inset-bottom)` para não colidir com a barra do sistema
-- Cadastro em folha inferior (bottom sheet), ideal para o polegar
+Reunir exemplos autorizados de cardápios, encartes e fotos de celular, incluindo casos difíceis: brilho, baixa resolução, duas colunas, ofertas, preço por kg e promoções do tipo “leve 3”. Definir um conjunto pequeno de referência e medir separadamente acerto de nome, preço, base de preço, unidade e categoria.
 
----
+### Etapa 1 — MVP com imagens
 
-## 7. Estrutura do protótipo
+- ação de importação e prévia no modo planejamento;
+- backend Node/TypeScript com limite de upload e endpoint de imagem;
+- OCR via adaptador e extração IA em JSON validado;
+- tela de revisão que permite editar, aceitar e descartar cada sugestão;
+- inserir apenas campos compatíveis com o modelo atual ou pedir correção/conversão explícita;
+- tratar estados de carregamento, erro, arquivo ilegível e ausência de conexão;
+- manter os rascunhos em memória enquanto a tela está aberta.
 
-Arquivo único `carrinho.html`, sem dependências além da fonte.
+### Etapa 2 — confiabilidade e modelo
 
-| Parte | Função |
-|-------|--------|
-| `render()` | Redesenha lista, totais, barra de progresso e botão principal conforme `mode` |
-| `openSheet(id?)` | Abre a folha em modo novo ou edição |
-| `setUnit(u)` | Alterna Unidade/Quilo e atualiza rótulos |
-| `prev()` | Atualiza o subtotal ao vivo na folha |
-| `num(v)` | Converte texto digitado em número seguro |
-| `save()` | Persiste o estado no `localStorage` |
+- expandir categorias e unidades com migração de storage;
+- suportar preço por kg/litro, tamanho de embalagem e promoções de maneira inequívoca;
+- calibrar limiares de confiança com exemplos reais e definir quais campos exigem sempre confirmação;
+- comparar provedor de OCR e provedor de extração com custo/qualidade registrados.
 
----
+### Etapa 3 — PDFs e refinamentos
 
-## 8. Do protótipo ao PWA
+- PDF multipágina, processamento assíncrono, cancelamento e limite de páginas;
+- seleção/corte de área, correção de rotação e reprocessamento;
+- histórico opcional de importações somente após definir retenção e benefício para a pessoa usuária.
 
-O protótipo roda como página hospedada, mas a página publicada não consegue registrar manifest nem service worker próprios. Para instalar de verdade, o passo seguinte é levar o código para um projeto real.
+## 9. Decisões recomendadas agora
 
-### Checklist de PWA
+1. Preservar React + TypeScript + Vite no cliente.
+2. Criar um serviço Node + TypeScript separado em vez de chamar fornecedores pelo navegador.
+3. Iniciar com foto/imagem; deixar PDF para a etapa seguinte.
+4. Usar OCR denso de documento como referência inicial e comparar com leitura multimodal direta em um conjunto de exemplos do Anoto.
+5. Tratar categoria e confiança como sugestões, nunca como fatos confirmados.
+6. Criar uma tela de revisão antes de incorporar dados à lista.
+7. Adiar a ampliação das unidades até definir uma fórmula de subtotal consistente para cada base de preço.
 
-- [ ] `manifest.webmanifest` com `name`, `short_name`, `start_url`, `display: "standalone"`, `theme_color` (`#1B34C9`) e `background_color`
-- [ ] Ícones 192×192 e 512×512 (e versão *maskable*)
-- [ ] Service worker com cache do app shell para uso offline (essencial dentro do mercado, onde o sinal costuma ser ruim)
-- [ ] Servir em HTTPS
-- [ ] `<meta name="viewport" content="..., viewport-fit=cover">` (já presente)
-- [ ] Testar instalação no Android (Chrome) e iOS (Safari, "Adicionar à Tela de Início")
+## 10. Referências técnicas
 
-### Opções de stack
-
-| Opção | Quando faz sentido |
-|-------|--------------------|
-| Vite + React + TypeScript + `vite-plugin-pwa` | Caminho mais curto; gera manifest e service worker com pouca configuração |
-| Next.js + Tailwind (manifest + SW via plugin) | Se quiser reaproveitar a stack dos outros projetos |
-| HTML puro + `manifest` + `sw.js` manual | Menor esforço, mantém o arquivo único |
-
-Deploy sugerido: container Docker servindo os estáticos (nginx ou similar) atrás do Traefik, via Coolify.
-
----
-
-## 9. Evoluções possíveis
-
-- Sincronização entre aparelhos (lista compartilhada com outra pessoa)
-- Categorias ou corredores para ordenar o checklist na ordem do mercado
-- Histórico de compras e preços anteriores por item
-- Sugestão de itens já comprados antes (autocompletar)
-- Orçamento máximo com alerta ao ultrapassar
-- Exportar ou compartilhar a lista por mensagem
-- Backup e importação em JSON
-
----
-
-## 10. Limitações conhecidas do protótipo
-
-- Dados ficam apenas no navegador do aparelho; limpar os dados do site apaga a lista
-- Sem sincronização entre dispositivos
-- Sem modo offline garantido (depende do service worker, ainda não implementado)
-- Uma única lista por vez
+- [Cloud Vision: reconhecimento de texto em imagens](https://docs.cloud.google.com/vision/docs/ocr)
+- [Cloud Vision: recursos e diferenças entre detecção de texto e documento](https://docs.cloud.google.com/vision/docs/features-list)
+- [Google Document AI: escolha de OCR para documentos](https://docs.cloud.google.com/document-ai/docs/enterprise-document-ocr)
+- [Tesseract.js: escopo e limitações](https://github.com/naptha/tesseract.js#project-scope)

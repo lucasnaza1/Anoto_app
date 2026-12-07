@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import type { Item, Mode, ShoppingList } from "./types";
+import type { AssistantContext, Item, Mode, ShoppingList } from "./types";
 import { brl, qtyLabel, subtotal } from "./lib/format";
 import {
+  addList,
   archiveList,
   createList,
   deleteArchive,
@@ -17,6 +18,10 @@ import Logo from "./components/Logo";
 import Dialog from "./components/Dialog";
 import ListMenu from "./components/ListMenu";
 import ListPrompt from "./components/ListPrompt";
+import ImportSheet from "./components/ImportSheet";
+import BudgetAlert from "./components/BudgetAlert";
+import BudgetPrompt from "./components/BudgetPrompt";
+import AssistantChat from "./components/AssistantChat";
 
 export default function App() {
   const [state, setState] = useState(load);
@@ -31,6 +36,9 @@ export default function App() {
   >(null);
   const [confirmDeleteList, setConfirmDeleteList] = useState<ShoppingList | null>(null);
   const [finishDialog, setFinishDialog] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [budgetPrompt, setBudgetPrompt] = useState(false);
 
   useEffect(() => {
     save(state);
@@ -44,6 +52,24 @@ export default function App() {
   const cartTotal = inCart.reduce((s, i) => s + subtotal(i), 0);
   const allDone = items.length > 0 && inCart.length === items.length;
   const shopping = mode === "shop";
+
+  const budget = active.budget ?? null;
+  const assistantContext: AssistantContext = {
+    listName: active.name,
+    mode,
+    budget,
+    spent: cartTotal,
+    total,
+    itemCount: items.length,
+    doneCount: inCart.length,
+    items: items.slice(0, 60).map((i) => ({
+      name: i.name,
+      unit: i.unit,
+      price: i.price,
+      qty: i.qty,
+      done: i.done,
+    })),
+  };
 
   /** Atualiza a lista ativa preservando as demais. */
   function patchActive(patch: Partial<ShoppingList> | ((l: ShoppingList) => ShoppingList)) {
@@ -68,6 +94,18 @@ export default function App() {
       ...l,
       items: [...l.items, { ...data, id: Date.now(), done: false }],
     }));
+  }
+
+  /** Guarda a lista importada em "Minhas listas" sem trocar a ativa. */
+  function importList(name: string, data: Array<Omit<Item, "id" | "done">>) {
+    const base = Date.now();
+    setState((s) =>
+      addList(
+        s,
+        name,
+        data.map((d, i) => ({ ...d, id: base + i, done: false })),
+      ),
+    );
   }
 
   function updateItem(id: number, data: Partial<Omit<Item, "id">>) {
@@ -142,15 +180,24 @@ export default function App() {
             Voltar à lista
           </button>
         ) : (
-          items.length > 0 && (
+          <span className="topbar-actions">
             <button
               type="button"
-              className="link danger-text"
-              onClick={() => setConfirmClear(true)}
+              className="link"
+              onClick={() => setImportOpen(true)}
             >
-              Limpar
+              Importar
             </button>
-          )
+            {items.length > 0 && (
+              <button
+                type="button"
+                className="link danger-text"
+                onClick={() => setConfirmClear(true)}
+              >
+                Limpar
+              </button>
+            )}
+          </span>
         )}
       </header>
 
@@ -183,6 +230,12 @@ export default function App() {
           onClose={() => setMenuOpen(false)}
         />
       )}
+
+      <BudgetAlert
+        budget={budget}
+        spent={cartTotal}
+        onEdit={() => setBudgetPrompt(true)}
+      />
 
       <main className="list" aria-label="Itens da lista">
         {items.length === 0 ? (
@@ -291,11 +344,11 @@ export default function App() {
         ) : (
           <button
             type="button"
-            className="btn primary"
+            className="btn primary tagged"
             disabled={items.length === 0}
             onClick={() => setMode("shop")}
           >
-            Ir às compras
+            Iniciar Registros
           </button>
         )}
         <button
@@ -307,6 +360,15 @@ export default function App() {
           +
         </button>
       </footer>
+
+      <button
+        type="button"
+        className="ai-fab"
+        aria-label="Falar com o AnotoAi"
+        onClick={() => setAssistantOpen(true)}
+      >
+        AnotoAi
+      </button>
 
       {confirmClear && (
         <Dialog label="Limpar lista" onClose={() => setConfirmClear(false)}>
@@ -422,6 +484,38 @@ export default function App() {
             if (sheetItem) updateItem(sheetItem.id, data);
             else addItem(data);
             setSheetOpen(false);
+          }}
+        />
+      )}
+
+      {importOpen && (
+        <ImportSheet
+          onClose={() => setImportOpen(false)}
+          onImport={(name, items) => {
+            importList(name, items);
+            setImportOpen(false);
+          }}
+        />
+      )}
+
+      {assistantOpen && (
+        <AssistantChat
+          context={assistantContext}
+          onClose={() => setAssistantOpen(false)}
+        />
+      )}
+
+      {budgetPrompt && (
+        <BudgetPrompt
+          initial={budget}
+          onClose={() => setBudgetPrompt(false)}
+          onClear={() => {
+            patchActive({ budget: undefined });
+            setBudgetPrompt(false);
+          }}
+          onConfirm={(value) => {
+            patchActive({ budget: value });
+            setBudgetPrompt(false);
           }}
         />
       )}

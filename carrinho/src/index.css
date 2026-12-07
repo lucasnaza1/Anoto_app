@@ -169,6 +169,15 @@ button {
   padding: 0;
 }
 
+.listmenu-head {
+  margin: 6px 12px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
 .listmenu > ul > li,
 .listmenu-archived li {
   display: flex;
@@ -267,6 +276,13 @@ button {
   font-size: 0.9rem;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
 }
 
 .danger-text {
@@ -499,6 +515,12 @@ button {
   cursor: not-allowed;
 }
 
+/* Botão com a mesma cor do saldo parcial (etiqueta amarela). */
+.btn.tagged {
+  background: var(--tag);
+  color: #14204D;
+}
+
 .btn.ghost {
   border: 1px solid var(--line);
   color: var(--muted);
@@ -544,6 +566,7 @@ button {
 
 .sheet,
 .dialog {
+  position: relative;
   background: var(--surface);
   border-radius: 22px 22px 0 0;
   width: 100%;
@@ -684,4 +707,376 @@ button {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ===== Importação (OCR/IA) ===== */
+.import-close {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  line-height: 1;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.import-close:active {
+  transform: scale(0.94);
+}
+
+.import-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  margin: 0 0 10px;
+}
+
+.import-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.import-note {
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin: 0 0 16px;
+  line-height: 1.4;
+}
+
+.import-warn {
+  font-size: 0.8rem;
+  color: var(--danger);
+  margin: 8px 0 0;
+  line-height: 1.35;
+}
+
+.import-source {
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-style: italic;
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.import-preview {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  margin-bottom: 12px;
+}
+
+.import-rows {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+}
+
+.import-row {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--surface);
+}
+
+.import-row.off {
+  opacity: 0.55;
+}
+
+.import-row-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.import-check {
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--surface);
+  flex-shrink: 0;
+}
+
+.import-check[aria-checked="true"] {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.import-name {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+.import-subtotal {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.import-row .field {
+  margin-bottom: 10px;
+}
+
+.import-row .field:last-of-type {
+  margin-bottom: 0;
+}
+
+/* ===== Teto de gastos (AnotoAi) ===== */
+.budget {
+  display: block;
+  width: calc(100% - 40px);
+  max-width: 480px;
+  margin: 2px auto 6px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.budget-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.budget-ai {
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.budget-msg {
+  flex: 1;
+  min-width: 0;
+}
+
+.budget-edit {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--btn);
+  flex-shrink: 0;
+}
+
+.budget-track {
+  margin-top: 8px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.budget-track span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--ok);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.budget[data-band="warn"] {
+  border-color: var(--tag);
+}
+
+.budget[data-band="warn"] .budget-track span {
+  background: var(--tag);
+}
+
+.budget[data-band="over"] {
+  border-color: var(--danger);
+}
+
+.budget[data-band="over"] .budget-msg {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.budget[data-band="over"] .budget-track span {
+  background: var(--danger);
+}
+
+/* Estado sem teto definido: convite para configurar. */
+.budget-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.budget-hint {
+  margin: -6px 0 16px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* ===== AnotoAi (chat) ===== */
+.ai-fab {
+  position: fixed;
+  right: max(16px, calc(50% - 260px + 16px));
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.ai-fab::before {
+  content: "✦";
+  color: var(--btn);
+}
+
+.ai-fab:active {
+  transform: scale(0.96);
+}
+
+.ai-panel {
+  position: relative;
+  background: var(--surface);
+  border-radius: 22px 22px 0 0;
+  width: 100%;
+  max-width: 520px;
+  height: min(78vh, 620px);
+  display: flex;
+  flex-direction: column;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  animation: slide-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+}
+
+.ai-title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.ai-messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.ai-msg {
+  max-width: 85%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-msg-ai {
+  align-self: flex-start;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.ai-msg-user {
+  align-self: flex-end;
+  background: var(--btn);
+  color: light-dark(#fff, #14204D);
+}
+
+.ai-typing {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 2px;
+}
+
+.ai-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ai-chip:active {
+  transform: scale(0.96);
+}
+
+.ai-input {
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.ai-input input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.ai-input .btn {
+  padding: 12px 18px;
 }

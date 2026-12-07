@@ -51,7 +51,8 @@ export default function ListMenu({
   }, [onClose]);
 
   return (
-    <div className="listmenu" ref={ref} role="menu" aria-label="Listas">
+    <div className="listmenu" ref={ref} role="menu" aria-label="Minhas listas">
+      <p className="listmenu-head">Minhas listas</p>
       <ul>
         {state.lists.map((l) => (
           <li key={l.id}>

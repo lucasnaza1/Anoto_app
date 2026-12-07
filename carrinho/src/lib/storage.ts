@@ -84,6 +84,19 @@ export function createList(state: CarrinhoState, name: string): CarrinhoState {
   return { ...state, activeId: list.id, lists: [...state.lists, list] };
 }
 
+/**
+ * Guarda uma lista nova sem trocar a ativa (ex.: cardápio importado).
+ * Fica disponível em "Minhas listas" para uso posterior.
+ */
+export function addList(
+  state: CarrinhoState,
+  name: string,
+  items: Item[],
+): CarrinhoState {
+  const list = newList(name, items);
+  return { ...state, lists: [...state.lists, list] };
+}
+
 /** Renomeia uma lista. */
 export function renameListIfNeeded(state: CarrinhoState, id: number, name: string): CarrinhoState {
   return {
