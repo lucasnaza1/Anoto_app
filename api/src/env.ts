@@ -32,6 +32,14 @@ export const env = {
     process.env.ASSISTANT_PROVIDER ??
     (process.env.GEMINI_API_KEY ? "gemini" : "mock"),
 
-  corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+  /**
+   * Origens permitidas no CORS (domínio do app em produção). Aceita uma
+   * lista separada por vírgula para cobrir produção e previews.
+   */
+  corsOrigin: (process.env.CORS_ORIGIN ?? "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 10 * 1024 * 1024),
 };

@@ -1,0 +1,27 @@
+# Blueprint do Render para a API do Anoto (Fastify + Gemini).
+# Crie um "Blueprint Instance" apontando para este repositório; o Render lê
+# este arquivo e provisiona o serviço. As variáveis marcadas com `sync: false`
+# são secretas e devem ser preenchidas no painel do Render.
+services:
+  - type: web
+    name: anoto-api
+    runtime: node
+    plan: free
+    rootDir: api
+    buildCommand: npm install && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Provider de IA (AnotoAi e leitura do cardápio)
+      - key: ASSISTANT_PROVIDER
+        value: gemini
+      - key: EXTRACTION_PROVIDER
+        value: gemini
+      # Segredos: definir no painel do Render
+      - key: GEMINI_API_KEY
+        sync: false
+      # Domínio(s) do front que podem chamar a API (lista separada por vírgula)
+      - key: CORS_ORIGIN
+        sync: false
