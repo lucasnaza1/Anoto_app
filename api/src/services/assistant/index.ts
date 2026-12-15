@@ -1,6 +1,7 @@
 import { env } from "../../env.js";
 import { geminiAssistantProvider } from "./gemini.js";
 import { mockAssistantProvider } from "./mock.js";
+import { openaiAssistantProvider } from "./openai.js";
 import type { AssistantProvider } from "./types.js";
 
 /**
@@ -9,6 +10,8 @@ import type { AssistantProvider } from "./types.js";
  */
 export function getAssistantProvider(): AssistantProvider {
   switch (env.assistantProvider) {
+    case "openai":
+      return openaiAssistantProvider;
     case "gemini":
       return geminiAssistantProvider;
     case "mock":

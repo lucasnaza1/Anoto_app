@@ -6,6 +6,16 @@ if (existsSync(".env")) {
   process.loadEnvFile(".env");
 }
 
+const hasOpenAiKey = Boolean(process.env.OPENAI_API_KEY);
+const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY);
+
+/** Provider de IA padrão: OpenAI quando configurada, depois Gemini, senão mock. */
+function defaultProvider(): "openai" | "gemini" | "mock" {
+  if (hasOpenAiKey) return "openai";
+  if (hasGeminiKey) return "gemini";
+  return "mock";
+}
+
 /** Configuração do serviço, lida do ambiente com padrões seguros. */
 export const env = {
   port: Number(process.env.PORT ?? 8787),
@@ -14,23 +24,22 @@ export const env = {
   ocrProvider: process.env.OCR_PROVIDER ?? "mock",
 
   /**
-   * Provider de extração: "gemini" (IA multimodal) ou "mock".
-   * Sem configuração explícita, usa Gemini quando houver chave.
+   * Provider de extração: "openai" ou "gemini" (IA multimodal) ou "mock".
+   * Sem configuração explícita, usa a IA que tiver chave.
    */
-  extractionProvider:
-    process.env.EXTRACTION_PROVIDER ??
-    (process.env.GEMINI_API_KEY ? "gemini" : "mock"),
+  extractionProvider: process.env.EXTRACTION_PROVIDER ?? defaultProvider(),
 
   geminiApiKey: process.env.GEMINI_API_KEY ?? "",
   geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
 
+  openaiApiKey: process.env.OPENAI_API_KEY ?? "",
+  openaiModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+
   /**
-   * Provider do assistente AnotoAi: "gemini" (chat) ou "mock".
-   * Sem configuração explícita, usa Gemini quando houver chave.
+   * Provider do assistente AnotoAi: "openai" ou "gemini" (chat) ou "mock".
+   * Sem configuração explícita, usa a IA que tiver chave.
    */
-  assistantProvider:
-    process.env.ASSISTANT_PROVIDER ??
-    (process.env.GEMINI_API_KEY ? "gemini" : "mock"),
+  assistantProvider: process.env.ASSISTANT_PROVIDER ?? defaultProvider(),
 
   /**
    * Origens permitidas no CORS (domínio do app em produção). Aceita uma
