@@ -1,18 +1,19 @@
 import { env } from "../../env.js";
+import { createOpenAiCompatibleClient } from "../../ai/client.js";
+import { runTask } from "../../ai/gateway.js";
 import { AssistantConfigError } from "./types.js";
 import type { AssistantProvider } from "./types.js";
 import { SYSTEM_PROMPT, formatContext } from "./prompt.js";
 
-interface OpenAiChatResponse {
-  choices?: Array<{ message?: { content?: string | null } }>;
-}
-
 interface ChatAssistantOptions {
   name: string;
+  provider: string;
   apiKey: string;
   /** Base da API, sem barra final (ex.: "https://openrouter.ai/api/v1"). */
   baseUrl: string;
-  model: string;
+  /** Modelo primário e alternativa da tarefa de chat. */
+  models: { primary: string; fallback?: string };
+  headers?: Record<string, string>;
 }
 
 /**
@@ -22,10 +23,14 @@ interface ChatAssistantOptions {
  */
 function createChatAssistant({
   name,
+  provider,
   apiKey,
   baseUrl,
-  model,
+  models,
+  headers,
 }: ChatAssistantOptions): AssistantProvider {
+  const client = createOpenAiCompatibleClient({ baseUrl, apiKey, headers });
+
   return {
     name,
     async ask({ question, history, context }) {
@@ -35,14 +40,13 @@ function createChatAssistant({
         );
       }
 
-      const res = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
+      const { data, meta } = await runTask({
+        task: "chat",
+        provider,
+        models,
+        client,
+        timeoutMs: 30_000,
+        buildRequest: () => ({
           messages: [
             {
               role: "system",
@@ -52,39 +56,35 @@ function createChatAssistant({
             { role: "user", content: question },
           ],
           temperature: 0.4,
-          max_completion_tokens: 512,
+          maxTokens: 512,
         }),
-        signal: AbortSignal.timeout(30_000),
+        parse: (text) => {
+          const reply = text.trim();
+          if (!reply) throw new Error("O assistente não retornou resposta.");
+          return reply;
+        },
       });
 
-      if (!res.ok) {
-        const detail = await res.text().catch(() => "");
-        throw new Error(
-          `${name} respondeu ${res.status}: ${detail.slice(0, 200)}`,
-        );
-      }
-
-      const json = (await res.json()) as OpenAiChatResponse;
-      const reply = json.choices?.[0]?.message?.content?.trim() ?? "";
-
-      if (!reply) throw new Error("O assistente não retornou resposta.");
-      return reply;
+      return { reply: data, meta };
     },
   };
 }
 
 /** AnotoAi via OpenRouter (modelos de vários provedores). */
 export const openrouterAssistantProvider = createChatAssistant({
-  name: `openrouter:${env.openrouterModel}`,
+  name: "openrouter",
+  provider: "openrouter",
   apiKey: env.openrouterApiKey,
   baseUrl: env.openrouterBaseUrl,
-  model: env.openrouterModel,
+  models: env.aiModels.chat,
+  headers: { "HTTP-Referer": "https://anoto.app", "X-Title": "Anoto" },
 });
 
 /** AnotoAi via API da OpenAI. */
 export const openaiAssistantProvider = createChatAssistant({
-  name: `openai:${env.openaiModel}`,
+  name: "openai",
+  provider: "openai",
   apiKey: env.openaiApiKey,
   baseUrl: "https://api.openai.com/v1",
-  model: env.openaiModel,
+  models: { primary: env.openaiModel },
 });

@@ -37,12 +37,11 @@ export const assistantRequestSchema = z.object({
   context: assistantContextSchema,
 });
 
-/** Contrato de resposta do assistente. */
-export const assistantResponseSchema = z.object({
-  provider: z.string().min(1),
+/** Dados do assistente (corpo de `data` no envelope). */
+export const assistantDataSchema = z.object({
   reply: z.string().min(1),
 });
 
 export type AssistantMessage = z.infer<typeof assistantMessageSchema>;
 export type AssistantContext = z.infer<typeof assistantContextSchema>;
-export type AssistantResponse = z.infer<typeof assistantResponseSchema>;
+export type AssistantData = z.infer<typeof assistantDataSchema>;

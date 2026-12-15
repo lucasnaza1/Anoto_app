@@ -1,4 +1,8 @@
-import type { AssistantContext, AssistantMessage } from "../types";
+import type {
+  AiEnvelope,
+  AssistantContext,
+  AssistantMessage,
+} from "../types";
 
 /**
  * Base da API. Vazio por padrão: o cliente chama `/api/*` no próprio
@@ -9,15 +13,16 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 /** Falha do AnotoAi com mensagem pronta para exibir à pessoa usuária. */
 export class AssistantError extends Error {}
 
-/** Extrai a mensagem de erro da resposta, com fallback genérico. */
+/** Extrai a mensagem de erro do envelope, com fallback genérico. */
 async function errorMessage(res: Response): Promise<string> {
   try {
-    const body = (await res.json()) as { error?: string };
-    if (body?.error) return body.error;
+    const body = (await res.json()) as AiEnvelope<unknown>;
+    if (body?.error?.message) return body.error.message;
   } catch {
     /* corpo não-JSON */
   }
   if (res.status === 503) return "O AnotoAi não está configurado no servidor.";
+  if (res.status === 429) return "Muitas solicitações. Tente novamente em instantes.";
   return "O AnotoAi não conseguiu responder agora.";
 }
 
@@ -49,9 +54,11 @@ export async function askAnotoAi(
   if (!res.ok) throw new AssistantError(await errorMessage(res));
 
   try {
-    const body = (await res.json()) as { reply?: string };
-    if (!body.reply) throw new Error("resposta vazia");
-    return body.reply;
+    const envelope = (await res.json()) as AiEnvelope<{ reply: string }>;
+    if (!envelope.success || !envelope.data?.reply) {
+      throw new Error("resposta vazia");
+    }
+    return envelope.data.reply;
   } catch {
     throw new AssistantError("Resposta inesperada do AnotoAi.");
   }

@@ -1,4 +1,9 @@
 import { existsSync } from "node:fs";
+import {
+  DEFAULT_AI_MODELS,
+  type AiTask,
+  type TaskModels,
+} from "./ai/models.js";
 
 // Carrega um .env local, se existir, sem dependências externas.
 // Variáveis já presentes no ambiente têm precedência sobre o arquivo.
@@ -16,6 +21,15 @@ function defaultProvider(): "openrouter" | "openai" | "gemini" | "mock" {
   if (hasOpenAiKey) return "openai";
   if (hasGeminiKey) return "gemini";
   return "mock";
+}
+
+/** Modelo de uma tarefa: variável `OPENROUTER_MODEL_<TAREFA>` ou padrão. */
+function modelFor(task: AiTask, role: keyof TaskModels): string {
+  const suffix = role === "fallback" ? "_FALLBACK" : "";
+  return (
+    process.env[`OPENROUTER_MODEL_${task.toUpperCase()}${suffix}`] ??
+    DEFAULT_AI_MODELS[task][role]
+  );
 }
 
 /** Configuração do serviço, lida do ambiente com padrões seguros. */
@@ -42,7 +56,32 @@ export const env = {
   openrouterBaseUrl: (
     process.env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1"
   ).replace(/\/+$/, ""),
-  openrouterModel: process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini",
+
+  /**
+   * Model Registry: modelo primário e alternativa por tarefa. Padrões em
+   * ai/models.ts; sobrescreva por `OPENROUTER_MODEL_<TAREFA>[_FALLBACK]`.
+   */
+  aiModels: {
+    vision: {
+      primary: modelFor("vision", "primary"),
+      fallback: modelFor("vision", "fallback"),
+    },
+    chat: {
+      primary: modelFor("chat", "primary"),
+      fallback: modelFor("chat", "fallback"),
+    },
+    extraction: {
+      primary: modelFor("extraction", "primary"),
+      fallback: modelFor("extraction", "fallback"),
+    },
+    reasoning: {
+      primary: modelFor("reasoning", "primary"),
+      fallback: modelFor("reasoning", "fallback"),
+    },
+  } satisfies Record<AiTask, TaskModels>,
+
+  /** Limite de chamadas de IA por minuto e por IP. */
+  aiRateLimitPerMinute: Number(process.env.AI_RATE_LIMIT_PER_MIN ?? 20),
 
   /** OpenAI direta (alternativa ao OpenRouter). */
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",

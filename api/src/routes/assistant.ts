@@ -1,41 +1,68 @@
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import {
+  assistantDataSchema,
   assistantRequestSchema,
-  assistantResponseSchema,
 } from "../schemas/assistant.js";
 import { getAssistantProvider } from "../services/assistant/index.js";
 import { AssistantConfigError } from "../services/assistant/types.js";
+import { AiTaskError } from "../ai/gateway.js";
+import { fail, ok } from "../ai/envelope.js";
+import { aiRateLimit } from "../ai/rate-limit.js";
 
 /**
  * POST /api/assistant — recebe a pergunta e o contexto da lista ativa e
- * devolve a resposta do AnotoAi. A rota não conhece o fornecedor de IA:
- * só orquestra o assistente e garante o contrato de resposta.
+ * devolve a resposta do AnotoAi no envelope padrão. A rota não conhece o
+ * fornecedor de IA: só orquestra o assistente e garante o contrato.
  */
 export async function assistantRoutes(app: FastifyInstance): Promise<void> {
-  app.post("/api/assistant", async (request, reply) => {
-    const parsed = assistantRequestSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: "Pergunta inválida." });
-    }
+  app.post(
+    "/api/assistant",
+    { preHandler: aiRateLimit },
+    async (request, reply) => {
+      const requestId = randomUUID();
 
-    const { question, history, context } = parsed.data;
-
-    try {
-      const provider = getAssistantProvider();
-      const answer = await provider.ask({ question, history, context });
-
-      // Garante o contrato de resposta antes de enviar ao cliente.
-      const payload = assistantResponseSchema.parse({
-        provider: provider.name,
-        reply: answer,
-      });
-
-      return reply.send(payload);
-    } catch (error) {
-      if (error instanceof AssistantConfigError) {
-        return reply.code(503).send({ error: error.message });
+      const parsed = assistantRequestSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply
+          .code(400)
+          .send(fail("INVALID_REQUEST", "Pergunta inválida.", { requestId }));
       }
-      throw error;
-    }
-  });
+
+      const { question, history, context } = parsed.data;
+
+      try {
+        const provider = getAssistantProvider();
+        const { reply: answer, meta } = await provider.ask({
+          question,
+          history,
+          context,
+        });
+
+        // Garante o contrato de resposta antes de enviar ao cliente.
+        const data = assistantDataSchema.parse({ reply: answer });
+        return reply.send(ok(data, meta));
+      } catch (error) {
+        if (error instanceof AssistantConfigError) {
+          return reply
+            .code(503)
+            .send(fail("NOT_CONFIGURED", error.message, { requestId }));
+        }
+        if (error instanceof AiTaskError) {
+          request.log.error(
+            { requestId: error.meta.requestId, task: error.meta.task },
+            "assistente: todos os modelos falharam",
+          );
+          return reply.code(502).send(
+            fail(
+              "MODEL_UNAVAILABLE",
+              "Não foi possível responder agora. Tente novamente.",
+              { requestId: error.meta.requestId },
+            ),
+          );
+        }
+        throw error;
+      }
+    },
+  );
 }

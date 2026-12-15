@@ -1,4 +1,5 @@
 import { env } from "../../env.js";
+import { staticMeta } from "../../ai/gateway.js";
 import { AssistantConfigError } from "./types.js";
 import type { AssistantProvider } from "./types.js";
 import { SYSTEM_PROMPT, formatContext } from "./prompt.js";
@@ -16,6 +17,7 @@ interface GeminiResponse {
 export const geminiAssistantProvider: AssistantProvider = {
   name: `gemini:${env.geminiModel}`,
   async ask({ question, history, context }) {
+    const startedAt = Date.now();
     if (!env.geminiApiKey) {
       throw new AssistantConfigError("Serviço de IA não configurado no servidor.");
     }
@@ -55,6 +57,9 @@ export const geminiAssistantProvider: AssistantProvider = {
         .trim() ?? "";
 
     if (!reply) throw new Error("O assistente não retornou resposta.");
-    return reply;
+    return {
+      reply,
+      meta: staticMeta("chat", env.geminiModel, "gemini", startedAt),
+    };
   },
 };

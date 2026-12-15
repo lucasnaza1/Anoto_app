@@ -1,4 +1,6 @@
 import { env } from "../../env.js";
+import { createOpenAiCompatibleClient } from "../../ai/client.js";
+import { runTask } from "../../ai/gateway.js";
 import type { ExtractionProvider } from "./types.js";
 import { ExtractionConfigError } from "./types.js";
 import {
@@ -54,29 +56,33 @@ const RESPONSE_SCHEMA = {
   required: ["items"],
 };
 
-interface OpenAiChatResponse {
-  choices?: Array<{ message?: { content?: string | null } }>;
-}
-
 interface VisionExtractorOptions {
   name: string;
+  provider: string;
   apiKey: string;
   /** Base da API, sem barra final (ex.: "https://openrouter.ai/api/v1"). */
   baseUrl: string;
-  model: string;
+  /** Modelo primário e alternativa da tarefa de visão. */
+  models: { primary: string; fallback?: string };
+  headers?: Record<string, string>;
 }
 
 /**
  * Cria um extrator multimodal sobre a API Chat Completions, o protocolo
  * compartilhado por OpenRouter e OpenAI: a imagem vai como data URL e a
- * resposta volta em JSON estruturado. Nenhuma chave sai do servidor.
+ * resposta volta em JSON estruturado, validado pelo gateway. Nenhuma
+ * chave sai do servidor.
  */
 function createVisionExtractor({
   name,
+  provider,
   apiKey,
   baseUrl,
-  model,
+  models,
+  headers,
 }: VisionExtractorOptions): ExtractionProvider {
+  const client = createOpenAiCompatibleClient({ baseUrl, apiKey, headers });
+
   return {
     name,
     async extract(input) {
@@ -88,14 +94,13 @@ function createVisionExtractor({
 
       const dataUrl = `data:${input.mimeType};base64,${input.data.toString("base64")}`;
 
-      const res = await fetch(`${baseUrl}/chat/completions`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model,
+      const { data, meta } = await runTask({
+        task: "vision",
+        provider,
+        models,
+        client,
+        timeoutMs: 45_000,
+        buildRequest: () => ({
           messages: [
             { role: "system", content: PROMPT },
             {
@@ -107,47 +112,32 @@ function createVisionExtractor({
             },
           ],
           temperature: 0.1,
-          max_completion_tokens: 4096,
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "menu_items",
-              strict: true,
-              schema: RESPONSE_SCHEMA,
-            },
-          },
+          maxTokens: 4096,
+          responseSchema: { name: "menu_items", schema: RESPONSE_SCHEMA },
         }),
-        signal: AbortSignal.timeout(45_000),
+        parse: (text) => modelOutputSchema.parse(parseJson(text)).items.map(toDraft),
       });
 
-      if (!res.ok) {
-        const detail = await res.text().catch(() => "");
-        throw new Error(
-          `${name} respondeu ${res.status}: ${detail.slice(0, 200)}`,
-        );
-      }
-
-      const json = (await res.json()) as OpenAiChatResponse;
-      const text = json.choices?.[0]?.message?.content ?? "";
-
-      const parsed = modelOutputSchema.parse(parseJson(text));
-      return parsed.items.map(toDraft);
+      return { drafts: data, meta };
     },
   };
 }
 
 /** Leitura de cardápio via OpenRouter (modelos de vários provedores). */
 export const openrouterExtractionProvider = createVisionExtractor({
-  name: `openrouter:${env.openrouterModel}`,
+  name: "openrouter",
+  provider: "openrouter",
   apiKey: env.openrouterApiKey,
   baseUrl: env.openrouterBaseUrl,
-  model: env.openrouterModel,
+  models: env.aiModels.vision,
+  headers: { "HTTP-Referer": "https://anoto.app", "X-Title": "Anoto" },
 });
 
 /** Leitura de cardápio via API da OpenAI. */
 export const openaiExtractionProvider = createVisionExtractor({
-  name: `openai:${env.openaiModel}`,
+  name: "openai",
+  provider: "openai",
   apiKey: env.openaiApiKey,
   baseUrl: "https://api.openai.com/v1",
-  model: env.openaiModel,
+  models: { primary: env.openaiModel },
 });

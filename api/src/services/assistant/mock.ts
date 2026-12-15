@@ -1,3 +1,4 @@
+import { staticMeta } from "../../ai/gateway.js";
 import type { AssistantInput, AssistantProvider } from "./types.js";
 
 /** Formata um número como moeda brasileira. */
@@ -13,6 +14,7 @@ function money(value: number): string {
 export const mockAssistantProvider: AssistantProvider = {
   name: "mock",
   async ask({ context }: AssistantInput) {
+    const startedAt = Date.now();
     const lines: string[] = [];
     lines.push(`(modo demonstração) Sobre "${context.listName}":`);
     lines.push(
@@ -40,6 +42,9 @@ export const mockAssistantProvider: AssistantProvider = {
     lines.push(
       "Configure GEMINI_API_KEY no servidor para eu responder dúvidas e fazer contas de verdade.",
     );
-    return lines.join("\n");
+    return {
+      reply: lines.join("\n"),
+      meta: staticMeta("chat", "mock", "mock", startedAt),
+    };
   },
 };

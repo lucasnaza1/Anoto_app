@@ -58,9 +58,8 @@ export const extractedProductDraftSchema = z.object({
   reviewStatus: reviewStatusSchema,
 });
 
-/** Contrato de resposta do endpoint de extração. */
-export const extractionResponseSchema = z.object({
-  provider: z.string().min(1),
+/** Dados do endpoint de extração (corpo de `data` no envelope). */
+export const extractionDataSchema = z.object({
   drafts: z.array(extractedProductDraftSchema),
   warnings: z.array(z.string()),
 });
@@ -68,4 +67,4 @@ export const extractionResponseSchema = z.object({
 export type PriceBasis = z.infer<typeof priceBasisSchema>;
 export type MeasureUnit = z.infer<typeof measureUnitSchema>;
 export type ExtractedProductDraft = z.infer<typeof extractedProductDraftSchema>;
-export type ExtractionResponse = z.infer<typeof extractionResponseSchema>;
+export type ExtractionData = z.infer<typeof extractionDataSchema>;

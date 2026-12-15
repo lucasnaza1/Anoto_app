@@ -1,4 +1,5 @@
 import { env } from "../../env.js";
+import { staticMeta } from "../../ai/gateway.js";
 import type { ExtractionProvider } from "./types.js";
 import { ExtractionConfigError } from "./types.js";
 import {
@@ -58,6 +59,7 @@ interface GeminiResponse {
 export const geminiExtractionProvider: ExtractionProvider = {
   name: `gemini:${env.geminiModel}`,
   async extract(input) {
+    const startedAt = Date.now();
     if (!env.geminiApiKey) {
       throw new ExtractionConfigError(
         "Serviço de IA não configurado no servidor.",
@@ -107,6 +109,9 @@ export const geminiExtractionProvider: ExtractionProvider = {
         .join("") ?? "";
 
     const parsed = modelOutputSchema.parse(parseJson(text));
-    return parsed.items.map(toDraft);
+    return {
+      drafts: parsed.items.map(toDraft),
+      meta: staticMeta("vision", env.geminiModel, "gemini", startedAt),
+    };
   },
 };

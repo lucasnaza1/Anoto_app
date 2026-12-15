@@ -1,3 +1,4 @@
+import { staticMeta } from "../../ai/gateway.js";
 import { getOcrProvider } from "../ocr/index.js";
 import { getProductExtractor } from "../product-extractor/index.js";
 import type { ExtractionProvider } from "./types.js";
@@ -9,7 +10,9 @@ import type { ExtractionProvider } from "./types.js";
 export const mockExtractionProvider: ExtractionProvider = {
   name: "mock",
   async extract(input) {
+    const startedAt = Date.now();
     const ocr = await getOcrProvider().recognize(input);
-    return getProductExtractor().extractProducts(ocr);
+    const drafts = await getProductExtractor().extractProducts(ocr);
+    return { drafts, meta: staticMeta("vision", "mock", "mock", startedAt) };
   },
 };

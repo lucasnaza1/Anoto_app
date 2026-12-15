@@ -1,4 +1,9 @@
-import type { ExtractedProductDraft, ExtractionResponse, Unit } from "../types";
+import type {
+  AiEnvelope,
+  ExtractedProductDraft,
+  ExtractionData,
+  Unit,
+} from "../types";
 
 /**
  * Base da API. Vazio por padrão: o cliente chama `/api/*` no próprio
@@ -9,16 +14,17 @@ const API_BASE = import.meta.env.VITE_API_BASE ?? "";
 /** Falha de extração com mensagem pronta para exibir à pessoa usuária. */
 export class ExtractionError extends Error {}
 
-/** Extrai a mensagem de erro da resposta, com fallback genérico. */
+/** Extrai a mensagem de erro do envelope, com fallback genérico. */
 async function errorMessage(res: Response): Promise<string> {
   try {
-    const body = (await res.json()) as { error?: string };
-    if (body?.error) return body.error;
+    const body = (await res.json()) as AiEnvelope<unknown>;
+    if (body?.error?.message) return body.error.message;
   } catch {
     /* corpo não-JSON */
   }
   if (res.status === 413) return "A imagem é grande demais para o serviço.";
   if (res.status === 415) return "Formato de arquivo não suportado.";
+  if (res.status === 429) return "Muitas solicitações. Tente novamente em instantes.";
   return "Não foi possível processar a imagem agora.";
 }
 
@@ -29,7 +35,7 @@ async function errorMessage(res: Response): Promise<string> {
 export async function extractFromImage(
   file: File,
   opts: { signal?: AbortSignal } = {},
-): Promise<ExtractionResponse> {
+): Promise<ExtractionData> {
   const body = new FormData();
   body.append("file", file);
 
@@ -50,7 +56,9 @@ export async function extractFromImage(
   if (!res.ok) throw new ExtractionError(await errorMessage(res));
 
   try {
-    return (await res.json()) as ExtractionResponse;
+    const envelope = (await res.json()) as AiEnvelope<ExtractionData>;
+    if (!envelope.success || !envelope.data) throw new Error("resposta sem dados");
+    return envelope.data;
   } catch {
     throw new ExtractionError("Resposta inesperada do serviço.");
   }

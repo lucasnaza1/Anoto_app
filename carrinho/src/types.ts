@@ -96,9 +96,33 @@ export interface ExtractedProductDraft {
   reviewStatus: ReviewStatus;
 }
 
-/** Resposta do endpoint de extração. */
-export interface ExtractionResponse {
-  provider: string;
+/** Metadados de execução devolvidos pelo backend de IA. */
+export interface AiMeta {
+  task?: string;
+  model?: string;
+  provider?: string;
+  requestId: string;
+  durationMs?: number;
+  attempts?: number;
+  fallbackUsed?: boolean;
+}
+
+/** Erro padronizado do backend de IA. */
+export interface AiError {
+  code: string;
+  message: string;
+}
+
+/** Envelope padrão de resposta das rotas de IA. */
+export interface AiEnvelope<T> {
+  success: boolean;
+  data: T | null;
+  meta: AiMeta;
+  error: AiError | null;
+}
+
+/** Dados do endpoint de extração (corpo de `data`). */
+export interface ExtractionData {
   drafts: ExtractedProductDraft[];
   warnings: string[];
 }
