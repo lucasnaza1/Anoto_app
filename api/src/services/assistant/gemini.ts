@@ -1,14 +1,12 @@
 import { env } from "../../env.js";
 import { staticMeta } from "../../ai/gateway.js";
+import { geminiGenerate } from "../../ai/gemini.js";
+import { ProviderError } from "../../ai/client.js";
 import { AssistantConfigError } from "./types.js";
 import type { AssistantProvider } from "./types.js";
 import { SYSTEM_PROMPT, formatContext } from "./prompt.js";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-
-interface GeminiResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-}
 
 /**
  * Assistente conversacional: envia o histórico e o contexto da lista ao
@@ -37,26 +35,11 @@ export const geminiAssistantProvider: AssistantProvider = {
       generationConfig: { temperature: 0.4, maxOutputTokens: 512 },
     };
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
+    const reply = (await geminiGenerate(url, body, 30_000)).trim();
 
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new Error(`Gemini respondeu ${res.status}: ${detail.slice(0, 200)}`);
+    if (!reply) {
+      throw new ProviderError("O assistente não retornou resposta.", 502);
     }
-
-    const json = (await res.json()) as GeminiResponse;
-    const reply =
-      json.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? "")
-        .join("")
-        .trim() ?? "";
-
-    if (!reply) throw new Error("O assistente não retornou resposta.");
     return {
       reply,
       meta: staticMeta("chat", env.geminiModel, "gemini", startedAt),

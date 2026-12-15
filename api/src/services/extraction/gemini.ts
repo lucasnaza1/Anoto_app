@@ -1,5 +1,6 @@
 import { env } from "../../env.js";
 import { staticMeta } from "../../ai/gateway.js";
+import { geminiGenerate } from "../../ai/gemini.js";
 import type { ExtractionProvider } from "./types.js";
 import { ExtractionConfigError } from "./types.js";
 import {
@@ -48,10 +49,6 @@ const RESPONSE_SCHEMA = {
   required: ["items"],
 };
 
-interface GeminiResponse {
-  candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-}
-
 /**
  * Provider multimodal: envia a imagem direto ao Gemini e recebe os itens
  * em JSON estruturado. Nenhuma chave sai do servidor.
@@ -88,25 +85,7 @@ export const geminiExtractionProvider: ExtractionProvider = {
       },
     };
 
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(45_000),
-    });
-
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      throw new Error(
-        `Gemini respondeu ${res.status}: ${detail.slice(0, 200)}`,
-      );
-    }
-
-    const json = (await res.json()) as GeminiResponse;
-    const text =
-      json.candidates?.[0]?.content?.parts
-        ?.map((part) => part.text ?? "")
-        .join("") ?? "";
+    const text = await geminiGenerate(url, body, 45_000);
 
     const parsed = modelOutputSchema.parse(parseJson(text));
     return {

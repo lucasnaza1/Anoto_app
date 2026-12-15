@@ -7,6 +7,7 @@ import {
 import { getAssistantProvider } from "../services/assistant/index.js";
 import { AssistantConfigError } from "../services/assistant/types.js";
 import { AiTaskError } from "../ai/gateway.js";
+import { ProviderError } from "../ai/client.js";
 import { fail, ok } from "../ai/envelope.js";
 import { aiRateLimit } from "../ai/rate-limit.js";
 
@@ -58,6 +59,28 @@ export async function assistantRoutes(app: FastifyInstance): Promise<void> {
               "MODEL_UNAVAILABLE",
               "Não foi possível responder agora. Tente novamente.",
               { requestId: error.meta.requestId },
+            ),
+          );
+        }
+        if (error instanceof ProviderError) {
+          request.log.error(
+            { requestId, status: error.status },
+            "assistente: provedor de IA falhou",
+          );
+          if (error.status === 401 || error.status === 403) {
+            return reply.code(503).send(
+              fail(
+                "NOT_CONFIGURED",
+                "Serviço de IA não configurado no servidor.",
+                { requestId },
+              ),
+            );
+          }
+          return reply.code(502).send(
+            fail(
+              "MODEL_UNAVAILABLE",
+              "Não foi possível responder agora. Tente novamente.",
+              { requestId },
             ),
           );
         }

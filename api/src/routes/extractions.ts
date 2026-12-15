@@ -6,6 +6,7 @@ import { extractionDataSchema } from "../schemas/extraction.js";
 import { getExtractionProvider } from "../services/extraction/index.js";
 import { ExtractionConfigError } from "../services/extraction/types.js";
 import { AiTaskError } from "../ai/gateway.js";
+import { ProviderError } from "../ai/client.js";
 import { fail, ok } from "../ai/envelope.js";
 import { aiRateLimit } from "../ai/rate-limit.js";
 
@@ -81,6 +82,28 @@ export async function extractionRoutes(app: FastifyInstance): Promise<void> {
               "MODEL_UNAVAILABLE",
               "Não foi possível processar a solicitação agora.",
               { requestId: error.meta.requestId },
+            ),
+          );
+        }
+        if (error instanceof ProviderError) {
+          request.log.error(
+            { requestId, status: error.status },
+            "extração: provedor de IA falhou",
+          );
+          if (error.status === 401 || error.status === 403) {
+            return reply.code(503).send(
+              fail(
+                "NOT_CONFIGURED",
+                "Serviço de IA não configurado no servidor.",
+                { requestId },
+              ),
+            );
+          }
+          return reply.code(502).send(
+            fail(
+              "MODEL_UNAVAILABLE",
+              "Não foi possível ler a imagem agora. Tente novamente.",
+              { requestId },
             ),
           );
         }
