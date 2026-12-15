@@ -1,7 +1,10 @@
 import { env } from "../../env.js";
 import { geminiExtractionProvider } from "./gemini.js";
 import { mockExtractionProvider } from "./mock.js";
-import { openaiExtractionProvider } from "./openai.js";
+import {
+  openaiExtractionProvider,
+  openrouterExtractionProvider,
+} from "./openai-compatible.js";
 import type { ExtractionProvider } from "./types.js";
 
 /**
@@ -10,6 +13,8 @@ import type { ExtractionProvider } from "./types.js";
  */
 export function getExtractionProvider(): ExtractionProvider {
   switch (env.extractionProvider) {
+    case "openrouter":
+      return openrouterExtractionProvider;
     case "openai":
       return openaiExtractionProvider;
     case "gemini":

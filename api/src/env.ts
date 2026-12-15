@@ -6,11 +6,13 @@ if (existsSync(".env")) {
   process.loadEnvFile(".env");
 }
 
+const hasOpenRouterKey = Boolean(process.env.OPENROUTER_API_KEY);
 const hasOpenAiKey = Boolean(process.env.OPENAI_API_KEY);
 const hasGeminiKey = Boolean(process.env.GEMINI_API_KEY);
 
-/** Provider de IA padrão: OpenAI quando configurada, depois Gemini, senão mock. */
-function defaultProvider(): "openai" | "gemini" | "mock" {
+/** Provider de IA padrão: primeira chave configurada, senão mock. */
+function defaultProvider(): "openrouter" | "openai" | "gemini" | "mock" {
+  if (hasOpenRouterKey) return "openrouter";
   if (hasOpenAiKey) return "openai";
   if (hasGeminiKey) return "gemini";
   return "mock";
@@ -24,22 +26,31 @@ export const env = {
   ocrProvider: process.env.OCR_PROVIDER ?? "mock",
 
   /**
-   * Provider de extração: "openai" ou "gemini" (IA multimodal) ou "mock".
-   * Sem configuração explícita, usa a IA que tiver chave.
+   * Provider de extração: "openrouter", "openai" ou "gemini" (IA
+   * multimodal) ou "mock". Sem configuração explícita, usa a IA que tiver chave.
    */
   extractionProvider: process.env.EXTRACTION_PROVIDER ?? defaultProvider(),
 
-  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
-  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
+  /**
+   * Provider do assistente AnotoAi: "openrouter", "openai" ou "gemini"
+   * (chat) ou "mock". Sem configuração explícita, usa a IA que tiver chave.
+   */
+  assistantProvider: process.env.ASSISTANT_PROVIDER ?? defaultProvider(),
 
+  /** OpenRouter: gateway compatível com a API da OpenAI. */
+  openrouterApiKey: process.env.OPENROUTER_API_KEY ?? "",
+  openrouterBaseUrl: (
+    process.env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1"
+  ).replace(/\/+$/, ""),
+  openrouterModel: process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini",
+
+  /** OpenAI direta (alternativa ao OpenRouter). */
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   openaiModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
 
-  /**
-   * Provider do assistente AnotoAi: "openai" ou "gemini" (chat) ou "mock".
-   * Sem configuração explícita, usa a IA que tiver chave.
-   */
-  assistantProvider: process.env.ASSISTANT_PROVIDER ?? defaultProvider(),
+  /** Google Gemini (alternativa aos providers compatíveis com OpenAI). */
+  geminiApiKey: process.env.GEMINI_API_KEY ?? "",
+  geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite",
 
   /**
    * Origens permitidas no CORS (domínio do app em produção). Aceita uma
