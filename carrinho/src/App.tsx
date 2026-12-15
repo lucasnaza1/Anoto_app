@@ -7,11 +7,14 @@ import {
   createList,
   deleteArchive,
   deleteList,
+  exportToJson,
+  importFromJson,
   load,
   renameListIfNeeded,
   restoreArchive,
   save,
 } from "./lib/storage";
+import { applyTheme, loadTheme, type Theme } from "./lib/theme";
 import PriceTag from "./components/PriceTag";
 import Sheet from "./components/Sheet";
 import Logo from "./components/Logo";
@@ -22,6 +25,7 @@ import ImportSheet from "./components/ImportSheet";
 import BudgetAlert from "./components/BudgetAlert";
 import BudgetPrompt from "./components/BudgetPrompt";
 import AssistantChat from "./components/AssistantChat";
+import MainMenu from "./components/MainMenu";
 
 export default function App() {
   const [state, setState] = useState(load);
@@ -39,10 +43,16 @@ export default function App() {
   const [importOpen, setImportOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [budgetPrompt, setBudgetPrompt] = useState(false);
+  const [mainMenuOpen, setMainMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>(loadTheme);
 
   useEffect(() => {
     save(state);
   }, [state]);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
 
   const active =
     state.lists.find((l) => l.id === state.activeId) ?? state.lists[0];
@@ -50,9 +60,8 @@ export default function App() {
   const total = items.reduce((s, i) => s + subtotal(i), 0);
   const inCart = items.filter((i) => i.done);
   const cartTotal = inCart.reduce((s, i) => s + subtotal(i), 0);
-  const allDone = items.length > 0 && inCart.length === items.length;
+  const pending = items.length - inCart.length;
   const shopping = mode === "shop";
-
   const budget = active.budget ?? null;
   const assistantContext: AssistantContext = {
     listName: active.name,
@@ -148,6 +157,27 @@ export default function App() {
     setFinishDialog(false);
   }
 
+  /** Baixa um arquivo JSON com todas as listas e compras arquivadas. */
+  function exportBackup() {
+    const blob = new Blob([exportToJson(state)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `anoto-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  /** Substitui o estado atual pelo backup lido; devolve false se inválido. */
+  function importBackup(text: string): boolean {
+    const parsed = importFromJson(text);
+    if (!parsed) return false;
+    setState(parsed);
+    return true;
+  }
+
   return (
     <div className="app" data-mode={mode}>
       <header className="topbar">
@@ -236,6 +266,23 @@ export default function App() {
         spent={cartTotal}
         onEdit={() => setBudgetPrompt(true)}
       />
+
+      <div className="menubar">
+        <button
+          type="button"
+          className="menu-btn"
+          aria-haspopup="dialog"
+          aria-expanded={mainMenuOpen}
+          onClick={() => setMainMenuOpen(true)}
+        >
+          <span className="bars" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          Menu
+        </button>
+      </div>
 
       <main className="list" aria-label="Itens da lista">
         {items.length === 0 ? (
@@ -336,10 +383,12 @@ export default function App() {
           <button
             type="button"
             className="btn primary"
-            disabled={!allDone}
+            disabled={items.length === 0}
             onClick={() => setFinishDialog(true)}
           >
-            {allDone ? "Concluir compra" : `Faltam ${items.length - inCart.length}`}
+            {pending > 0
+              ? `Concluir · ${pending} pendente${pending > 1 ? "s" : ""}`
+              : "Concluir compra"}
           </button>
         ) : (
           <button
@@ -438,7 +487,11 @@ export default function App() {
 
       {finishDialog && (
         <Dialog label="Concluir compra" onClose={() => setFinishDialog(false)}>
-          <p>Compra concluída! O que fazer com “{active.name}”?</p>
+          <p>
+            {pending > 0
+              ? `Ainda faltam ${pending} item${pending > 1 ? "s" : ""} no carrinho. Concluir mesmo assim? O que fazer com “${active.name}”?`
+              : `Compra concluída! O que fazer com “${active.name}”?`}
+          </p>
           <div className="sheet-actions column">
             <button
               type="button"
@@ -495,6 +548,39 @@ export default function App() {
             importList(name, items);
             setImportOpen(false);
           }}
+        />
+      )}
+
+      {mainMenuOpen && (
+        <MainMenu
+          theme={theme}
+          onTheme={setTheme}
+          budget={budget}
+          onEditBudget={() => {
+            setMainMenuOpen(false);
+            setBudgetPrompt(true);
+          }}
+          lists={state.lists}
+          activeId={state.activeId}
+          onSwitch={(id) => {
+            setState((s) => ({ ...s, activeId: id }));
+            setMainMenuOpen(false);
+          }}
+          onCreate={() => {
+            setPrompt({ kind: "create", suggested: `Lista ${state.lists.length + 1}` });
+            setMainMenuOpen(false);
+          }}
+          onRename={(list) => {
+            setPrompt({ kind: "rename", list });
+            setMainMenuOpen(false);
+          }}
+          onDelete={(list) => {
+            setConfirmDeleteList(list);
+            setMainMenuOpen(false);
+          }}
+          onExport={exportBackup}
+          onImport={importBackup}
+          onClose={() => setMainMenuOpen(false)}
         />
       )}
 

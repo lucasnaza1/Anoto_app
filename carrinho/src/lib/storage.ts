@@ -157,3 +157,17 @@ export function deleteArchive(state: CarrinhoState, archivedId: number): Carrinh
     archived: state.archived.filter((a) => a.id !== archivedId),
   };
 }
+
+/** Serializa o estado para um arquivo de backup (JSON legível). */
+export function exportToJson(state: CarrinhoState): string {
+  return JSON.stringify(state, null, 2);
+}
+
+/** Lê um backup exportado; devolve null se o conteúdo for inválido. */
+export function importFromJson(raw: string): CarrinhoState | null {
+  try {
+    return coerce(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
